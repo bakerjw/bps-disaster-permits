@@ -1,0 +1,44 @@
+# --- Figure & Saving ---
+figure.figsize: 7, 4.5
+figure.autolayout: True      # Adjusts subplots to prevent text clipping
+savefig.bbox: tight          # Removes excess whitespace around the saved PDF
+savefig.transparent: False
+
+# --- Font & Text ---
+# Source Sans Pro is the primary choice, falling back to standard sans-serifs
+font.family: sans-serif
+font.sans-serif: Source Sans Pro, Arial, Helvetica, DejaVu Sans
+font.size: 11
+axes.labelsize: 11
+axes.titlesize: 12
+legend.fontsize: 9
+xtick.labelsize: 9
+ytick.labelsize: 9
+
+# --- Spines & Grid ---
+axes.grid: True
+grid.alpha: 0.3              # Subtle grid for engineering precision
+grid.linestyle: -
+axes.edgecolor: black
+axes.linewidth: 1
+axes.spines.top: False       # Removes top border
+axes.spines.right: False     # Removes right border
+xtick.direction: in         # Ticks point inside the plot area
+ytick.direction: in
+
+# --- Lines & Markers ---
+lines.linewidth: 1.5
+lines.markersize: 4
+patch.linewidth: 1
+
+# --- Math Formatting ---
+# Uses mathtext (TeX-like) for exponents (e.g., 10^2) without requiring a local TeX install
+axes.formatter.use_mathtext: True
+axes.formatter.limits: -3, 4
+
+# --- Color Schemes ---
+# Primary palette (Blue, Orange, Light Blue, Gold, Maroon)
+axes.prop_cycle: cycler('color', ['385F96', 'CF5921', '9EB8DB', 'E7B800', '800000'])
+
+# ALTERNATE: Davos Scheme (Comment out the line above and uncomment below to use)
+# axes.prop_cycle: cycler('color', ['002461', '422E8C', '943D87', 'E3786B', 'FCD6A6'])

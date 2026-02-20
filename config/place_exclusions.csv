@@ -1,0 +1,24 @@
+place_id,pseudo_name,exclude,event_name,event_date,notes
+6360000,"Ridgecrest, CA",1,,,Only 1.6 permits/month; emergency declaration (no IA data)
+15013000,"Maui Co., HI",1,,,Only 14 months post-disaster data through Oct 2025
+06291000,"Napa, CA",1,,,BPS survey gap 2015-2021 immediately after earthquake
+15001000,"Hawaii Co., HI",1,,,Can't create a synthetic control
+12129000,"Charlotte County, FL",1,Ian,2022-09-23,Previous disaster in study period (Bonnie/Charley 2004)
+22091000,"Calcasieu Parish, LA",1,Laura,2020-08-22,Previous disaster in study period (Rita 2005)
+22271000,"Grand Isle, LA",1,Ida,2021-08-26,Previous disaster in study period (Katrina 2005)
+22339000,"Jefferson Parish, LA",1,Ida,2021-08-26,Previous disaster in study period (Katrina 2005)
+22357000,"Kenner, LA",1,Ida,2021-08-26,Previous disaster in study period (Katrina 2005)
+22379000,"Lake Charles, LA",1,Laura,2020-08-22,Previous disaster in study period (Rita 2005)
+22419000,"Mandeville, LA",1,Ida,2021-08-26,Previous disaster in study period (Katrina 2005)
+22483000,"New Orleans, LA",1,Ida,2021-08-26,Previous disaster in study period (Katrina 2005)
+22533000,"Plaquemines Parish, LA",1,Ida,2021-08-26,Previous disaster in study period (Isaac 2012)
+22543000,"Ponchatoula, LA",1,Ida,2021-08-26,Previous disaster in study period (Katrina 2005)
+22617000,"Slidell, LA",1,Ida,2021-08-26,Previous disaster in study period (Katrina 2005)
+22629000,"St. Bernard Parish, LA",1,Ida,2021-08-26,Previous disaster in study period (Katrina 2005)
+22631000,"St. Charles Parish, LA",1,Ida,2021-08-26,Previous disaster in study period (Katrina 2005)
+22639000,"St. John the Baptist Parish, LA",1,Ida,2021-08-26,Previous disaster in study period (Isaac 2012)
+22651000,"St. Tammany Parish, LA",1,Ida,2021-08-26,Previous disaster in study period (Katrina 2005)
+22669000,"Tangipahoa Parish, LA",1,Ida,2021-08-26,Previous disaster in study period (Katrina 2005)
+22675000,"Terrebonne Parish, LA",1,Ida,2021-08-26,Previous disaster in study period (Gustav 2008)
+48051000,"Beaumont, TX",1,Ike,2008-09-05,Previous disaster in study period (Rita 2005)
+48346500,"Jefferson County, TX",1,Ike,2008-09-05,Previous disaster in study period (Rita 2005)

@@ -1,0 +1,26 @@
+# Generated data (re-created by running notebooks)
+output/
+figures/
+
+# Downloaded source data
+raw_data/
+
+# Archived metro-level analysis and legacy files
+old/
+
+# Private folders
+research/
+writeup/
+
+# Throwaway scripts
+modify_notebook.py
+
+# Python
+__pycache__/
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
