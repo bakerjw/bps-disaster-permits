@@ -6,11 +6,12 @@ figures/
 raw_data/
 
 # Archived metro-level analysis and legacy files
-old/
+# old/
 
 # Private folders
 research/
 writeup/
+new materials/
 
 # Throwaway scripts
 modify_notebook.py
