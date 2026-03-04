@@ -579,7 +579,7 @@ for dtype in ['Wildfire', 'Hurricane', 'Tornado', 'Earthquake']:
     ax.scatter(sub.index, sub['n_nonzero'], label=dtype, s=25, alpha=0.8,
                color=type_colors[dtype], marker=type_markers[dtype], edgecolors='k', linewidth=0.3)
 ax.axhline(df['n_nonzero'].median(), color='gray', linestyle='--', linewidth=1,
-           label=f'Median = {df["n_nonzero"].median():.0f}')
+           label=f'Median = {df["n_nonzero"].median():.1f}')
 ax.set_ylabel('Number of nonzero donors')
 ax.set_xlabel('Place (sorted)')
 ax.set_title('(a) Nonzero donors per place')
@@ -672,114 +672,123 @@ print("  Saved fig_donor_geography.pdf")
 plt.close()
 
 
-# ── Figure 4: Donor state composition heatmap by treated state ──
-# Sort both axes by Census region so same-region blocks are visible
+# ── Figure 4: Donor state composition heatmap — one panel per region ──
 
-# Define region order and build region-sorted state lists
-REGION_ORDER = ['West', 'South', 'Midwest', 'Northeast']
 ABBR_TO_FIPS = {v: k for k, v in FIPS_TO_ABBR.items()}
 
-def region_sort_key(abbr):
-    """Sort states by region order, then alphabetically within region."""
-    fips = ABBR_TO_FIPS.get(abbr, '')
-    reg = STATE_TO_REGION.get(fips, 'ZZZ')
-    reg_idx = REGION_ORDER.index(reg) if reg in REGION_ORDER else 99
-    return (reg_idx, abbr)
-
-# Collect treated and donor states
-treated_states_unsorted = list(df['treated_state'].unique())
-all_donor_states = set()
-for _, row in df.iterrows():
-    all_donor_states.update(row['donor_state_shares'].keys())
-
-# Sort by Census region
-treated_states = sorted(treated_states_unsorted, key=region_sort_key)
-donor_states_sorted = sorted(all_donor_states, key=region_sort_key)
-
-# Build matrix: treated_state x donor_state
-heat_data = np.zeros((len(treated_states), len(donor_states_sorted)))
-for i, tstate in enumerate(treated_states):
-    sub = df[df['treated_state'] == tstate]
-    agg = Counter()
-    for _, row in sub.iterrows():
-        for st, share in row['donor_state_shares'].items():
-            agg[st] += share
-    total = sum(agg.values())
-    if total > 0:
-        for j, dstate in enumerate(donor_states_sorted):
-            heat_data[i, j] = agg.get(dstate, 0) / total
-
-# Filter to donor states that contribute >5% somewhere
-significant = np.any(heat_data > 0.05, axis=0)
-heat_filtered = heat_data[:, significant]
-donor_labels = [donor_states_sorted[j] for j in range(len(donor_states_sorted)) if significant[j]]
-
-# Determine region boundaries for separator lines
 def get_region(abbr):
     fips = ABBR_TO_FIPS.get(abbr, '')
     return STATE_TO_REGION.get(fips, '')
 
-# Y-axis (treated) region boundaries
-treated_regions = [get_region(st) for st in treated_states]
-y_boundaries = []
-for k in range(1, len(treated_regions)):
-    if treated_regions[k] != treated_regions[k - 1]:
-        y_boundaries.append(k - 0.5)
+# Build per-region data: treated states and their donor state shares
+REGION_ORDER = ['Midwest', 'West', 'South']
+region_data = {}  # region -> (treated_states, donor_labels, heat_matrix)
 
-# X-axis (donor) region boundaries
-donor_regions = [get_region(dl) for dl in donor_labels]
-x_boundaries = []
-for k in range(1, len(donor_regions)):
-    if donor_regions[k] != donor_regions[k - 1]:
-        x_boundaries.append(k - 0.5)
+for region in REGION_ORDER:
+    # Treated states in this region
+    t_states = sorted([st for st in df['treated_state'].unique()
+                       if get_region(st) == region])
+    if not t_states:
+        continue
 
-fig, ax = plt.subplots(figsize=(max(8, len(donor_labels) * 0.6), max(4, len(treated_states) * 0.5)))
-im = ax.imshow(heat_filtered, aspect='auto', cmap='YlOrRd', vmin=0, vmax=0.5)
+    # Collect all donor states for this region's treated places
+    d_states = set()
+    for _, row in df[df['treated_state'].isin(t_states)].iterrows():
+        d_states.update(row['donor_state_shares'].keys())
+    d_states = sorted(d_states)
 
-# Draw region separator lines
-for yb in y_boundaries:
-    ax.axhline(yb, color='k', linewidth=1.5)
-for xb in x_boundaries:
-    ax.axvline(xb, color='k', linewidth=1.5)
+    # Build matrix
+    heat = np.zeros((len(t_states), len(d_states)))
+    for i, tstate in enumerate(t_states):
+        sub = df[df['treated_state'] == tstate]
+        agg = Counter()
+        for _, row in sub.iterrows():
+            for st, share in row['donor_state_shares'].items():
+                agg[st] += share
+        total = sum(agg.values())
+        if total > 0:
+            for j, dstate in enumerate(d_states):
+                heat[i, j] = agg.get(dstate, 0) / total
 
-ax.set_xticks(range(len(donor_labels)))
-ax.set_xticklabels(donor_labels, fontsize=9, rotation=45, ha='right')
-ax.set_yticks(range(len(treated_states)))
-# Show treated state + region + count of places
-ylabels = []
-for st in treated_states:
-    n = len(df[df['treated_state'] == st])
-    reg = get_region(st)
-    ylabels.append(f"{st} ({reg}, n={n})")
-ax.set_yticklabels(ylabels, fontsize=9)
-ax.set_xlabel('Donor state')
-ax.set_ylabel('Treated state')
+    # Filter to donor states contributing >5% somewhere in this region
+    significant = np.any(heat > 0.05, axis=0)
+    heat_filt = heat[:, significant]
+    d_labels = [d_states[j] for j in range(len(d_states)) if significant[j]]
 
-# Add text annotations (use % labels)
-for i in range(heat_filtered.shape[0]):
-    for j in range(heat_filtered.shape[1]):
-        val = heat_filtered[i, j]
-        if val > 0.01:
-            color = 'white' if val > 0.35 else 'black'
-            ax.text(j, i, f'{val:.0%}', ha='center', va='center',
-                    fontsize=7, color=color)
+    region_data[region] = (t_states, d_labels, heat_filt)
 
-# Inset colorbar in upper right corner (axes-relative coordinates)
-# White background
-bg_ax = ax.inset_axes([0.62, 0.82, 0.36, 0.16])
-bg_ax.set_xticks([])
-bg_ax.set_yticks([])
-for spine in bg_ax.spines.values():
-    spine.set_visible(False)
-bg_ax.patch.set_facecolor('white')
-bg_ax.patch.set_alpha(0.9)
-# Colorbar on top
-cax = ax.inset_axes([0.65, 0.88, 0.30, 0.06])
+# Create 3-row figure — manually position axes so every cell is the same size
+CELL_SIZE = 0.55   # inches per cell (same across all panels)
+LEFT_MARGIN = 1.4  # inches for y-tick labels
+TICK_PAD = 0.9     # inches for rotated x-tick labels below each panel
+GAP = 0.3          # inches between panels
+CBAR_HEIGHT = 0.6  # inches for colorbar area at bottom
+
+regions_present = [r for r in REGION_ORDER if r in region_data]
+n_regions = len(regions_present)
+
+# Figure width: widest panel determines it
+max_ncols = max(len(region_data[r][1]) for r in regions_present)
+fig_width = LEFT_MARGIN + max_ncols * CELL_SIZE + 0.3
+
+# Figure height: sum of all panel heights + tick pads + gaps + colorbar
+total_data_height = sum(len(region_data[r][0]) * CELL_SIZE for r in regions_present)
+fig_height = total_data_height + n_regions * TICK_PAD + (n_regions - 1) * GAP + CBAR_HEIGHT
+
+fig = plt.figure(figsize=(fig_width, fig_height))
+
+# Position panels from top to bottom
+cursor_top = fig_height - 0.1  # start near top
+
+axes = []
+for ax_idx, region in enumerate(regions_present):
+    t_states, d_labels, heat_filt = region_data[region]
+    nrows, ncols = heat_filt.shape
+
+    ax_width_in = ncols * CELL_SIZE
+    ax_height_in = nrows * CELL_SIZE
+
+    # Position in figure coordinates (fractions)
+    left = LEFT_MARGIN / fig_width
+    bottom = (cursor_top - ax_height_in - TICK_PAD) / fig_height
+    width = ax_width_in / fig_width
+    height = ax_height_in / fig_height
+
+    ax = fig.add_axes([left, bottom, width, height])
+    axes.append(ax)
+
+    im = ax.imshow(heat_filt, aspect='equal', cmap='YlOrRd', vmin=0, vmax=0.5)
+
+    ax.set_xticks(range(ncols))
+    ax.set_xticklabels(d_labels, rotation=45, ha='right')
+    ax.set_yticks(range(nrows))
+    ylabels = [f"{st} (n={len(df[df['treated_state']==st])})" for st in t_states]
+    ax.set_yticklabels(ylabels)
+
+    ax.set_ylabel(f'{region}', fontweight='bold')
+
+    # Text annotations
+    for i in range(nrows):
+        for j in range(ncols):
+            val = heat_filt[i, j]
+            if val > 0.01:
+                color = 'white' if val > 0.35 else 'black'
+                ax.text(j, i, f'{val:.0%}', ha='center', va='center',
+                        fontsize=9, color=color)
+
+    cursor_top -= (ax_height_in + TICK_PAD + GAP)
+
+# Colorbar in top right (white space next to Midwest panel)
+# Position: right of the widest data area, vertically aligned with the top panel
+top_panel_ncols = len(region_data[regions_present[0]][1])
+cbar_left = (LEFT_MARGIN + top_panel_ncols * CELL_SIZE + 1) / fig_width + 0.15
+cbar_bottom = (fig_height - 0.1 - TICK_PAD - 0.3) / fig_height  # inside top panel area
+cbar_width = (max_ncols * CELL_SIZE * 0.4) / fig_width
+cax = fig.add_axes([cbar_left, cbar_bottom, cbar_width, 0.02])
 cbar = fig.colorbar(im, cax=cax, orientation='horizontal')
-cbar.ax.tick_params(labelsize=9)
 cbar.ax.xaxis.set_major_formatter(mticker.PercentFormatter(1.0, decimals=0))
-cbar.set_label('Weight share', fontsize=7, labelpad=2)
-plt.tight_layout()
+cbar.set_label('Weight share')
+
 fig.savefig(FIGURES_DIR / 'fig_donor_state_heatmap.pdf', bbox_inches='tight', dpi=150)
 print("  Saved fig_donor_state_heatmap.pdf")
 plt.close()
@@ -829,10 +838,10 @@ if len(ca_fire_places) > 0:
 
 # ── Figure 6: Histogram of number of nonzero donors ──
 fig, ax = plt.subplots()
-bins = np.arange(0.5, df['n_nonzero'].max() + 1.5, 1)
+bins = np.arange(0, df['n_nonzero'].max() + 2, 1)
 ax.hist(df['n_nonzero'], bins=bins, edgecolor='k', linewidth=0.5)
 ax.axvline(df['n_nonzero'].median(), color='red', linestyle='--',
-           label=f'Median = {df["n_nonzero"].median():.0f}')
+           label=f'Median = {df["n_nonzero"].median():.1f}')
 ax.set_xlabel('Number of nonzero donors')
 ax.set_ylabel('Number of treated places')
 ax.set_xticks(np.arange(0, 21, 2))
