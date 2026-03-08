@@ -4,6 +4,7 @@ figures/
 
 # Downloaded source data
 raw_data/
+damage_data/
 
 # Archived metro-level analysis and legacy files
 # old/
