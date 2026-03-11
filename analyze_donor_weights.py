@@ -22,7 +22,6 @@ from collections import Counter, defaultdict
 PROJECT_DIR = Path('/Users/jackbaker/Dropbox (Personal)/1 Research/5 Projects/BPS permits')
 OUTPUT_DIR  = PROJECT_DIR / 'output'
 CONFIG_DIR  = PROJECT_DIR / 'config'
-OLD_DIR     = PROJECT_DIR / 'old'
 FIGURES_DIR = PROJECT_DIR / 'figures'
 FIGURES_DIR.mkdir(exist_ok=True)
 
