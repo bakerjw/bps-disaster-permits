@@ -7,12 +7,14 @@ raw_data/
 damage_data/
 
 # Archived metro-level analysis and legacy files
-# old/
+old/
 
 # Private folders
 research/
 writeup/
 new materials/
+streetview/
+Share/
 
 # Throwaway scripts
 modify_notebook.py
@@ -23,6 +25,9 @@ __pycache__/
 
 # Jupyter
 .ipynb_checkpoints/
+
+# Claude
+.claude/
 
 # macOS
 .DS_Store
