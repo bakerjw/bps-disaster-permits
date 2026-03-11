@@ -20,3 +20,8 @@ place_id,pseudo_name,exclude,event_name,event_date,notes
 22675000,"Terrebonne Parish, LA",1,Ida,8/26/21,Previous disaster in study period (Gustav 2008)
 48051000,"Beaumont, TX",1,Ike,9/5/08,Previous disaster in study period (Rita 2005)
 48346500,"Jefferson County, TX",1,Ike,9/5/08,Previous disaster in study period (Rita 2005)
+06322000,"Paradise, CA",1,,,Gap in BPS data
+06054000,"Butte Co. (unincorp.), CA",1,,,Gap in BPS data
+06482000,"Ventura Co. (unincorp.), CA",1,,,Gap in BPS data
+08619000,"Superior, CO",1,,,Gap in BPS data
+06382000,"Ventura, CA",1,,,Evidence of permit reporting inconsistencies
