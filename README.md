@@ -5,33 +5,41 @@ data from the Census Bureau's Building Permits Survey (BPS). Uses synthetic
 control methods to estimate counterfactual permit trajectories for
 disaster-affected places.
 
+## Citation
+
+If you use this code or data, please cite:
+
+> Jack W. Baker, Nikola Blagojevi\'{c}, Shujun Zhang (2026).
+> "Single-family residential reconstruction after disasters: Building Permits
+> Survey data and synthetic controls" (*in review*).
+
 ## Notebooks
 
 Run in this order:
 
-1. **`build_permit_place_monthly.ipynb`** — Downloads and assembles the BPS
+1. **`01_build_bps_panel.ipynb`** — Downloads and assembles the BPS
    place-level monthly panel from Census Bureau text files (Jan 2000 – Oct 2025).
    Handles five different file format eras across 25 years.
    Output: `output/bps_place_monthly_panel.csv`.
 
-2. **`identify_hurricane_places.ipynb`** — Identifies hurricane-affected BPS
+2. **`02_identify_hurricane_places.ipynb`** — Identifies hurricane-affected BPS
    places from FEMA Individual Assistance data. Filters by total IA damage,
    county registration rate, average permits, and data availability.
    Output: `output/hurricane_places.csv`.
 
-3. **`prepare_disaster_data.ipynb`** — Organizes data for disaster analysis.
+3. **`03_prepare_disaster_data.ipynb`** — Organizes data for disaster analysis.
    Builds an analysis panel for disaster-affected places, pulls FEMA Individual
    Assistance data from the OpenFEMA API, and constructs event dictionaries for
    each disaster category. Reads place selections from `output/hurricane_places.csv`
    and `config/nonhurr_place_selections.csv`.
    Output: `output/permits_panel.csv`, `output/disaster_config.json`.
 
-4. **`explore_raw_permits.ipynb`** — Raw (unprocessed) time series plots for
+4. **`04_explore_raw_permits.ipynb`** — Raw (unprocessed) time series plots for
    all disaster-affected places. Includes small multiples and per-group plots
    (Wildfires, Hurricanes, Tornadoes, Earthquakes) with survey gap shading
    and disaster date markers.
 
-5. **`analyze_disaster_permits.ipynb`** — Synthetic control analysis:
+5. **`05_synthetic_control.ipynb`** — Synthetic control analysis:
    constructs counterfactual permit trajectories from weighted combinations
    of same-state BPS donor places using NNLS on 12-month moving averages.
    Produces disaster event plots (actual vs synthetic with IA annotations),
@@ -43,10 +51,18 @@ Run in this order:
    `output/placebo_fits.pkl`; delete these files to force re-fitting.
    Outputs: `output/scm_diagnostics.csv`, `output/rmspe_ratios.csv`.
 
-6. **`analyze_excess.ipynb`** — Compares estimated excess building permits
-   (actual minus synthetic control) with building damage estimates from the
-   literature. Merges SCM diagnostics with `config/Building damage literature review.csv`.
-   Output: `output/damage_vs_excess_permits.csv`.
+6. **`06_compare_excess_vs_damage.ipynb`** — Compares estimated excess building
+   permits (actual minus synthetic control) with building damage estimates from
+   the literature. Merges SCM diagnostics with
+   `config/building_damage_literature.csv`.
+   Outputs: `output/damage_vs_excess_permits.csv`,
+   `output/table_excess_permits.tex` (supplemental table for the paper).
+
+### Auxiliary notebooks
+
+- **`download_damage_data.ipynb`** — Downloads building damage assessment data
+  from the FEMA ArcGIS Hub and CAL FIRE. Outputs to `damage_data/` (gitignored).
+  Not required by the main pipeline.
 
 ### Standalone scripts
 
@@ -56,42 +72,42 @@ Run in this order:
 ## Folder Layout
 
 ```
-BPS permits/
 ├── README.md
+├── LICENSE
+├── requirements.txt
 ├── .gitignore
-├── paper.mplstyle                    # Matplotlib style (Source Sans Pro, custom colors)
+├── paper.mplstyle                              # Matplotlib style
 │
-├── build_permit_place_monthly.ipynb  # (1) Download + assemble BPS place data
-├── identify_hurricane_places.ipynb   # (2) Identify hurricane places from FEMA IA
-├── prepare_disaster_data.ipynb       # (3) Data organization + FEMA API pulls
-├── explore_raw_permits.ipynb         # (4) Raw data plots
-├── analyze_disaster_permits.ipynb    # (5) Synthetic control analysis
-├── analyze_excess.ipynb              # (6) Excess permits vs building damage
-├── analyze_donor_weights.py          # Donor weight analysis (standalone script)
+├── 01_build_bps_panel.ipynb                    # (1) Download + assemble BPS place data
+├── 02_identify_hurricane_places.ipynb          # (2) Identify hurricane places from FEMA IA
+├── 03_prepare_disaster_data.ipynb              # (3) Data organization + FEMA API pulls
+├── 04_explore_raw_permits.ipynb                # (4) Raw data plots
+├── 05_synthetic_control.ipynb                  # (5) Synthetic control analysis
+├── 06_compare_excess_vs_damage.ipynb           # (6) Excess permits vs building damage
+├── download_damage_data.ipynb                  # Auxiliary: download FEMA/CAL FIRE damage data
+├── analyze_donor_weights.py                    # Donor weight analysis (standalone script)
 │
-├── config/                           # Analysis inputs (version-controlled)
-│   ├── nonhurr_place_selections.csv  # Fire, tornado, earthquake place selections (manual)
-│   ├── place_exclusions.csv          # Per-place/event exclusion flags and notes (manual)
-│   ├── Building damage literature review.csv  # Damage counts from literature (manual)
-│   ├── fema_disasters_by_metro.csv   # FEMA disaster declarations by metro (from old pipeline)
-│   └── bps_metro_monthly_panel.csv   # Metro-level panel for CBSA mapping (from old pipeline)
+├── config/                                     # Analysis inputs (version-controlled)
+│   ├── nonhurr_place_selections.csv            # Fire, tornado, earthquake place selections (manual)
+│   ├── place_exclusions.csv                    # Per-place/event exclusion flags and notes (manual)
+│   ├── building_damage_literature.csv          # Damage counts from literature (manual)
+│   ├── fema_disasters_by_metro.csv             # FEMA disaster declarations by metro
+│   └── bps_metro_monthly_panel.csv             # Metro-level panel for CBSA mapping
 │
-├── output/                           # Generated data (gitignored, re-created by notebooks)
-│   ├── bps_place_monthly_panel.csv   # Full BPS place panel (312 MB)
-│   ├── permits_panel.csv             # Analysis panel for disaster-affected places
-│   ├── hurricane_places.csv          # Hurricane place selections (auto-generated)
-│   ├── disaster_config.json          # Event dicts, gap info, IA summary
-│   ├── scm_diagnostics.csv           # SCM fit quality and excess permits
-│   ├── scm_fits.pkl                  # Cached SCM fits (delete to re-fit)
-│   ├── placebo_fits.pkl              # Cached placebo fits (delete to re-fit)
-│   ├── rmspe_ratios.csv              # Post/pre RMSPE ratios for all places
-│   └── damage_vs_excess_permits.csv  # Merged damage vs excess permits table
+├── output/                                     # Generated data (gitignored, re-created by notebooks)
+│   ├── bps_place_monthly_panel.csv             # Full BPS place panel (~312 MB)
+│   ├── permits_panel.csv                       # Analysis panel for disaster-affected places
+│   ├── hurricane_places.csv                    # Hurricane place selections (auto-generated)
+│   ├── disaster_config.json                    # Event dicts, gap info, IA summary
+│   ├── scm_diagnostics.csv                     # SCM fit quality and excess permits
+│   ├── scm_fits.pkl                            # Cached SCM fits (delete to re-fit)
+│   ├── placebo_fits.pkl                        # Cached placebo fits (delete to re-fit)
+│   ├── rmspe_ratios.csv                        # Post/pre RMSPE ratios for all places
+│   ├── damage_vs_excess_permits.csv            # Merged damage vs excess permits table
+│   └── table_excess_permits.tex                # LaTeX table (paper supplemental info)
 │
-├── figures/                          # PDF figures (gitignored, re-created by notebooks)
-├── raw_data/                         # Downloaded BPS text files (gitignored)
-│
-└── old/                              # Archived metro-level analysis (gitignored)
-    └── (legacy notebooks and data from metro-level analysis)
+├── figures/                                    # PDF figures (gitignored, re-created by notebooks)
+└── raw_data/                                   # Downloaded BPS text files (gitignored)
 ```
 
 ## Data Notes
@@ -123,7 +139,29 @@ BPS permits/
   `scm_fits.pkl` or `placebo_fits.pkl` to force re-fitting after changing
   inputs or code.
 
+## Reproducibility
+
+Running the full pipeline from scratch requires:
+- **Disk space**: ~500 MB for downloaded BPS text files (`raw_data/`) plus
+  ~350 MB for generated outputs (`output/`).
+- **Network access**: Notebook 1 downloads ~1,240 files from the Census Bureau;
+  notebook 3 queries the OpenFEMA API. Both can take 10–30 minutes depending
+  on server speed.
+- **Runtime**: Notebook 5 (synthetic control fitting + placebo tests) is the
+  most compute-intensive step (~5–10 minutes). All other notebooks run in
+  under a minute.
+
 ## Environment
 
-- Python 3.12 (conda `data_analysis` environment)
-- Key packages: pandas, numpy, matplotlib, scipy, statsmodels, requests
+Python 3.12+ with dependencies listed in `requirements.txt`:
+
+```bash
+pip install -r requirements.txt
+```
+
+The core pipeline (notebooks 01–06) requires pandas, numpy, matplotlib, scipy,
+and requests. The auxiliary damage data notebooks additionally require geopandas.
+
+## License
+
+This project is licensed under the MIT License — see [LICENSE](LICENSE) for details.
