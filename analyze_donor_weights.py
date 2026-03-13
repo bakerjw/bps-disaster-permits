@@ -2,7 +2,7 @@
 Analyze synthetic control donor weights: distribution, concentration,
 and geographic patterns.
 
-Replicates the SCM fitting from analyze_disaster_permits.ipynb (cell 3-4)
+Replicates the SCM fitting from 05_synthetic_control.ipynb (cell 3-4)
 and then performs detailed donor weight analysis.
 
 Outputs figures to figures/ directory.
@@ -19,7 +19,7 @@ from scipy.optimize import nnls
 from collections import Counter, defaultdict
 
 # ── Paths ──
-PROJECT_DIR = Path('/Users/jackbaker/Dropbox (Personal)/1 Research/5 Projects/BPS permits')
+PROJECT_DIR = Path(__file__).resolve().parent
 OUTPUT_DIR  = PROJECT_DIR / 'output'
 CONFIG_DIR  = PROJECT_DIR / 'config'
 FIGURES_DIR = PROJECT_DIR / 'figures'
