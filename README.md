@@ -64,6 +64,12 @@ Run in this order:
   from the FEMA ArcGIS Hub and CAL FIRE. Outputs to `damage_data/` (gitignored).
   Not required by the main pipeline.
 
+- **`analyze_damage_data.ipynb`** — Visualizes damage state distributions
+  (Affected / Minor / Major / Destroyed) for selected wildfire, tornado, and
+  hurricane events using FEMA and CAL FIRE assessment data from `damage_data/`.
+  Output: `figures/selected_events_damage_distribution.png`.
+  Not required by the main pipeline.
+
 ### Standalone scripts
 
 - **`analyze_donor_weights.py`** — Donor weight analysis: distribution,
@@ -85,6 +91,7 @@ Run in this order:
 ├── 05_synthetic_control.ipynb                  # (5) Synthetic control analysis
 ├── 06_compare_excess_vs_damage.ipynb           # (6) Excess permits vs building damage
 ├── download_damage_data.ipynb                  # Auxiliary: download FEMA/CAL FIRE damage data
+├── analyze_damage_data.ipynb                   # Auxiliary: visualize FEMA/CAL FIRE damage distributions
 ├── analyze_donor_weights.py                    # Donor weight analysis (standalone script)
 │
 ├── config/                                     # Analysis inputs (version-controlled)
@@ -143,10 +150,11 @@ Run in this order:
 
 Running the full pipeline from scratch requires:
 - **Disk space**: ~500 MB for downloaded BPS text files (`raw_data/`) plus
-  ~350 MB for generated outputs (`output/`).
+  ~350 MB for generated outputs (`output/`). ~700MB for downloaded damage data (`damage_data/`)
 - **Network access**: Notebook 1 downloads ~1,240 files from the Census Bureau;
   notebook 3 queries the OpenFEMA API. Both can take 10–30 minutes depending
-  on server speed.
+  on server speed. The auxiliary `download_damage_data.ipynb` fetches assessment
+  data from the FEMA ArcGIS Hub and CAL FIRE; run it before `analyze_damage_data.ipynb`.
 - **Runtime**: Notebook 5 (synthetic control fitting + placebo tests) is the
   most compute-intensive step (~5–10 minutes). All other notebooks run in
   under a minute.
@@ -160,7 +168,8 @@ pip install -r requirements.txt
 ```
 
 The core pipeline (notebooks 01–06) requires pandas, numpy, matplotlib, scipy,
-and requests. The auxiliary damage data notebooks additionally require geopandas.
+and requests. The two auxiliary notebooks (`download_damage_data.ipynb` and
+`analyze_damage_data.ipynb`) additionally require geopandas.
 
 ## License
 
