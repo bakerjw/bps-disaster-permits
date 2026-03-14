@@ -2,21 +2,20 @@
 Analyze synthetic control donor weights: distribution, concentration,
 and geographic patterns.
 
-Replicates the SCM fitting from 05_synthetic_control.ipynb (cell 3-4)
-and then performs detailed donor weight analysis.
+Loads SCM fits from output/scm_fits.pkl (produced by 05_synthetic_control.ipynb)
+and performs detailed donor weight analysis.
 
 Outputs figures to figures/ directory.
 """
 
+import pickle
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
-import json
 import re
 from pathlib import Path
-from scipy.optimize import nnls
-from collections import Counter, defaultdict
+from collections import Counter
 
 # ── Paths ──
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -71,14 +70,9 @@ def display_label(name):
 
 
 # =====================================================================
-# 1. Load data (replicate notebook cells 1-3)
+# 1. Load place selections and event dicts (for place_type mapping)
 # =====================================================================
 print("Loading data...")
-
-panel = pd.read_csv(OUTPUT_DIR / 'permits_panel.csv')
-panel['date'] = pd.to_datetime(
-    panel['year'].astype(str) + '-' + panel['month'].astype(str) + '-01')
-panel = panel.sort_values(['metro_canonical', 'date']).reset_index(drop=True)
 
 hurr_csv = pd.read_csv(OUTPUT_DIR / 'hurricane_places.csv', dtype={'place_id': str})
 nonhurr_csv = pd.read_csv(CONFIG_DIR / 'nonhurr_place_selections.csv', dtype={'place_id': str})
@@ -179,227 +173,16 @@ print(f"Events: {len(fire_events)} fire, {len(hurr_events)} hurricane, "
       f"{len(tornado_events)} tornado, {len(earthquake_events)} earthquake")
 print(f"Total treated: {len(all_events)} places")
 
-# ── Load donor pool ──
-RELEVANT_STATES = set(pid[:2] for pid in PLACE_PSEUDOS.keys())
-REGIONAL_STATES = set()
-for pid in PLACE_PSEUDOS.keys():
-    reg = STATE_TO_REGION.get(pid[:2])
-    if reg:
-        for st in CENSUS_REGIONS[reg]:
-            REGIONAL_STATES.add(st)
-
-print(f"Loading BPS place panel ({len(REGIONAL_STATES)} states)...")
-cols = ['place_id', 'state_code', 'year', 'month', 'units_1', 'place_name']
-chunks = []
-for chunk in pd.read_csv(OUTPUT_DIR / 'bps_place_monthly_panel.csv',
-                         usecols=cols, chunksize=500000):
-    chunk['state_fips'] = chunk['place_id'].astype(str).str.zfill(8).str[:2]
-    chunk = chunk[chunk['state_fips'].isin(REGIONAL_STATES)]
-    chunks.append(chunk)
-donors_raw = pd.concat(chunks, ignore_index=True)
-donors_raw['date'] = pd.to_datetime(
-    donors_raw['year'].astype(str) + '-' + donors_raw['month'].astype(str) + '-01')
-donors_raw['pid_str'] = donors_raw['place_id'].astype(str).str.zfill(8)
-
-treated_pids = set(PLACE_PSEUDOS.keys())
-donor_pool = donors_raw[~donors_raw['pid_str'].isin(treated_pids)].copy()
-print(f"Donor pool: {donor_pool['pid_str'].nunique():,} places")
-
-
 # =====================================================================
-# 2. Fit SCM (replicate notebook cell 3-4)
+# 2. Load SCM fits from notebook cache
 # =====================================================================
-
-def fit_synthetic_control(y_pre, X_pre):
-    N = X_pre.shape[1]
-    if N == 0:
-        return np.array([])
-    w, _ = nnls(X_pre, y_pre)
-    return w
-
-
-def build_scm_for_place(place_name, pre_end_date, donor_pool, panel,
-                        n_top_donors=50, min_avg_permits=2.0,
-                        donor_mode='same_state', treated_pid=None,
-                        treated_series=None):
-    if treated_pid is not None and treated_series is not None:
-        pid = treated_pid
-        state = pid[:2]
-        actual_raw = treated_series.copy()
-        all_dates = sorted(actual_raw.index)
-        pre_end_ts = pd.Timestamp(pre_end_date)
-        pre_dates = sorted([d for d in all_dates if pd.Timestamp(d) < pre_end_ts])
-    else:
-        pid = name_to_pid.get(place_name)
-        if not pid:
-            return None
-        state = pid[:2]
-        treated = panel[panel['metro_canonical'] == place_name].sort_values('date')
-        if len(treated) == 0:
-            return None
-        all_dates = sorted(treated['date'].values)
-        actual_raw = treated.set_index('date')['units_1'].reindex(all_dates)
-        pre_end_ts = pd.Timestamp(pre_end_date)
-        pre_dates = sorted([d for d in all_dates if pd.Timestamp(d) < pre_end_ts])
-
-    if len(pre_dates) < 24:
-        return None
-    pre_date_set = set(pre_dates)
-
-    if donor_mode == 'same_state':
-        filtered_donors = donor_pool[donor_pool['state_fips'] == state]
-    elif donor_mode == 'same_region':
-        region = STATE_TO_REGION.get(state, '')
-        region_states = set(CENSUS_REGIONS.get(region, []))
-        filtered_donors = donor_pool[donor_pool['state_fips'].isin(region_states)]
-    elif donor_mode == 'regional_excl_state':
-        region = STATE_TO_REGION.get(state, '')
-        region_states = set(CENSUS_REGIONS.get(region, [])) - {state}
-        filtered_donors = donor_pool[donor_pool['state_fips'].isin(region_states)]
-    else:
-        filtered_donors = donor_pool[donor_pool['state_fips'] == state]
-
-    if treated_pid is not None:
-        filtered_donors = filtered_donors[filtered_donors['pid_str'] != treated_pid]
-
-    state_donors = filtered_donors
-
-    data_end = pd.Timestamp(max(all_dates))
-    post_end = min(pre_end_ts + pd.DateOffset(months=48), data_end)
-    post_months = set(pd.date_range(pre_end_ts, post_end, freq='MS'))
-    required_dates = sorted(pre_date_set | post_months)
-    donor_in_window = state_donors[state_donors['date'].isin(required_dates)]
-    donor_coverage = donor_in_window.groupby('pid_str')['date'].nunique()
-    eligible = donor_coverage[donor_coverage == len(required_dates)].index.tolist()
-
-    if len(eligible) < 3:
-        return None
-
-    y_raw = actual_raw.reindex(pre_dates).astype(float)
-    donor_pre_data = state_donors[state_donors['date'].isin(pre_date_set) & state_donors['pid_str'].isin(eligible)]
-    donor_pivot_raw = donor_pre_data.pivot_table(
-        index='date', columns='pid_str', values='units_1', aggfunc='sum')
-    donor_pivot_raw = donor_pivot_raw.reindex(pre_dates)
-    donor_pivot_raw = donor_pivot_raw.dropna(axis=1)
-    variances = donor_pivot_raw.var()
-    donor_pivot_raw = donor_pivot_raw.loc[:, variances > 0]
-    donor_means = donor_pivot_raw.mean()
-    donor_pivot_raw = donor_pivot_raw.loc[:, donor_means >= min_avg_permits]
-    eligible = donor_pivot_raw.columns.tolist()
-
-    if len(eligible) < 3:
-        return None
-
-    y_ma = y_raw.rolling(12, min_periods=12).mean()
-    X_ma = donor_pivot_raw.rolling(12, min_periods=12).mean()
-    valid_ma = y_ma.notna()
-    y_ma_clean = y_ma[valid_ma].values
-    X_ma_clean = X_ma[valid_ma].values
-
-    if len(y_ma_clean) < 12:
-        return None
-
-    col_valid = ~np.isnan(X_ma_clean).any(axis=0)
-    X_ma_clean = X_ma_clean[:, col_valid]
-    eligible = [eligible[j] for j, v in enumerate(col_valid) if v]
-
-    if len(eligible) < 3:
-        return None
-
-    if len(eligible) > n_top_donors:
-        y_std = y_ma_clean.std()
-        if y_std > 0:
-            corrs = np.array([np.corrcoef(y_ma_clean, X_ma_clean[:, j])[0, 1]
-                              for j in range(X_ma_clean.shape[1])])
-            corrs = np.nan_to_num(corrs, nan=-1)
-        else:
-            y_mean = y_ma_clean.mean()
-            corrs = -np.abs(X_ma_clean.mean(axis=0) - y_mean)
-        top_idx = np.argsort(corrs)[-n_top_donors:]
-        eligible = [eligible[j] for j in top_idx]
-        X_ma_clean = X_ma_clean[:, top_idx]
-
-    weights = fit_synthetic_control(y_ma_clean, X_ma_clean)
-
-    y_hat = X_ma_clean @ weights
-    ss_res = np.sum((y_ma_clean - y_hat) ** 2)
-    ss_tot = np.sum((y_ma_clean - y_ma_clean.mean()) ** 2)
-    r2 = 1 - ss_res / ss_tot if ss_tot > 0 else 0.0
-
-    full_monthly = pd.date_range(min(all_dates), max(all_dates), freq='MS')
-    full_donor = state_donors[
-        state_donors['pid_str'].isin(eligible) &
-        state_donors['date'].isin(full_monthly)]
-    full_pivot = full_donor.pivot_table(
-        index='date', columns='pid_str', values='units_1', aggfunc='sum')
-    full_pivot = full_pivot.reindex(columns=eligible).reindex(full_monthly)
-
-    total_weight = weights.sum()
-    synthetic_raw = np.full(len(full_monthly), np.nan)
-    for t_idx, dt in enumerate(full_monthly):
-        row = full_pivot.loc[dt]
-        valid = row.notna()
-        if valid.sum() == 0:
-            continue
-        w_valid = weights[valid.values]
-        w_sum = w_valid.sum()
-        if w_sum > 0 and total_weight > 0:
-            if w_sum / total_weight < 0.5:
-                continue
-            scale = total_weight / w_sum
-            synthetic_raw[t_idx] = (row[valid].values * w_valid).sum() * scale
-
-    synthetic_series = pd.Series(synthetic_raw, index=full_monthly)
-    actual_ma = actual_raw.rolling(12, min_periods=12).mean()
-    synthetic_ma = synthetic_series.rolling(12, min_periods=12).mean()
-
-    donor_names_map = (donor_pool[donor_pool['pid_str'].isin(eligible)]
-                       .groupby('pid_str')['place_name'].first())
-
-    pre_act_ma = actual_ma[actual_ma.index < pre_end_date].dropna()
-    pre_syn_ma = synthetic_ma.reindex(pre_act_ma.index).dropna()
-    common_idx = pre_act_ma.index.intersection(pre_syn_ma.index)
-    if len(common_idx) > 0:
-        y_rmspe = pre_act_ma[common_idx].values
-        s_rmspe = pre_syn_ma[common_idx].values
-        rmspe = np.sqrt(np.mean((y_rmspe - s_rmspe) ** 2))
-        mean_pre = y_rmspe.mean()
-        rmspe_pct = rmspe / mean_pre * 100 if mean_pre > 0 else np.nan
-    else:
-        rmspe, rmspe_pct = np.nan, np.nan
-
-    return {
-        'weights': weights,
-        'donor_ids': eligible,
-        'donor_names': [donor_names_map.get(d, d) for d in eligible],
-        'r2': r2,
-        'rmspe': rmspe,
-        'rmspe_pct': rmspe_pct,
-        'synthetic': synthetic_series,
-        'synthetic_ma': synthetic_ma,
-        'actual': actual_raw,
-        'actual_ma': actual_ma,
-        'pre_end': pre_end_date,
-        'n_donors_eligible': len(eligible),
-    }
-
-
-print("\nFitting synthetic controls...")
-scm_results = {}
-skipped = []
-for place_name in sorted(all_events.keys()):
-    events = all_events[place_name]
-    earliest = pd.Timestamp(min(e[0] for e in events))
-    result = build_scm_for_place(place_name, earliest, donor_pool, panel,
-                                 donor_mode='regional_excl_state')
-    if result is None:
-        skipped.append(place_name)
-    else:
-        scm_results[place_name] = result
-
-print(f"Fitted: {len(scm_results)} / {len(all_events)} places")
-if skipped:
-    print(f"Skipped: {', '.join(display_label(s) for s in skipped)}")
+SCM_CACHE = OUTPUT_DIR / 'scm_fits.pkl'
+if not SCM_CACHE.exists():
+    raise FileNotFoundError(
+        f"{SCM_CACHE} not found. Run 05_synthetic_control.ipynb first.")
+with open(SCM_CACHE, 'rb') as f:
+    scm_results = pickle.load(f)
+print(f"Loaded {len(scm_results)} SCM fits from {SCM_CACHE.name}")
 
 
 # =====================================================================
@@ -843,7 +626,8 @@ ax.axvline(df['n_nonzero'].median(), color='red', linestyle='--',
            label=f'Median = {df["n_nonzero"].median():.1f}')
 ax.set_xlabel('Number of nonzero donors')
 ax.set_ylabel('Number of treated places')
-ax.set_xticks(np.arange(0, 21, 2))
+ax.set_xlim(0, 40)
+ax.set_xticks(np.arange(0, 41, 4))
 ax.legend()
 fig.savefig(FIGURES_DIR / 'fig_donor_count_hist.pdf', bbox_inches='tight', dpi=150)
 print("  Saved fig_donor_count_hist.pdf")
