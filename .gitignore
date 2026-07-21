@@ -6,18 +6,8 @@ figures/
 raw_data/
 damage_data/
 
-# Archived metro-level analysis and legacy files
+# Archived legacy files
 old/
-
-# Private folders
-research/
-writeup/
-new materials/
-streetview/
-Share/
-
-# Throwaway scripts
-modify_notebook.py
 
 # Python
 __pycache__/
