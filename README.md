@@ -41,7 +41,8 @@ Run in this order:
 
 5. **`05_synthetic_control.ipynb`** — Synthetic control analysis:
    constructs counterfactual permit trajectories from weighted combinations
-   of same-state BPS donor places using NNLS on 12-month moving averages.
+   of BPS donor places in the same Census region (excluding the treated
+   place's own state) using NNLS on 12-month moving averages.
    Produces disaster event plots (actual vs synthetic with IA annotations),
    a stacked event study with median response curves, RMSPE ratio placebo
    tests, and selected example figures for the paper body. Places in
@@ -137,9 +138,12 @@ Run in this order:
 - **Event window**: Only disasters from 2005–2023 are analyzed. Events from
   2024 onward are excluded due to insufficient post-disaster data.
 - **Synthetic control**: For each disaster place, a counterfactual is
-  constructed from same-state BPS donor places using non-negative least
-  squares (NNLS) on 12-month moving averages. Donor pool: top 50 most
-  correlated same-state places with >=2 permits/month. No sum-to-1
+  constructed from BPS donor places using non-negative least squares
+  (NNLS) on 12-month moving averages. Donors come from other states in the
+  treated place's Census region, exclude disaster-affected places, and
+  average >=2 permits/month before the disaster. The 200 donors most
+  correlated with the treated place are candidates for the fit; most
+  receive zero weight (median of 13 with nonzero weight). No sum-to-1
   constraint (relaxed NNLS outperforms classic SCM when treated and donors
   differ in scale).
 - **Caching**: SCM fits are cached as pickle files in `output/`. Delete
